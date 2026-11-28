@@ -391,7 +391,7 @@ export const LibrarianDonations: React.FC = () => {
                           onClick={() => setVerifiedRating(num)}
                           className={`h-6 text-[11px] rounded border font-mono transition-colors ${
                             verifiedRating === num
-                              ? 'bg-[#F67280] text-white border-[#F67280] font-bold'
+                              ? 'bg-[#CF6D86] text-white border-[#CF6D86] font-bold'
                               : 'bg-white text-[#355C7D] border-[#FFB7A5] hover:bg-[#FFB7A5]/50'
                           }`}
                         >

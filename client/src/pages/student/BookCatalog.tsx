@@ -167,7 +167,7 @@ export const BookCatalog: React.FC = () => {
               onClick={() => setSelectedCategory(cat)}
               className={`text-xs px-3 py-1 rounded-full transition-colors whitespace-nowrap ${
                 selectedCategory === cat
-                  ? 'bg-[#F67280] text-white font-semibold shadow-xs'
+                  ? 'bg-[#CF6D86] text-white font-semibold shadow-xs'
                   : 'bg-[#FFB7A5]/50 text-[#355C7D] border border-[#FFB7A5]/70 hover:bg-[#FFB7A5]'
               }`}
             >

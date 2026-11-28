@@ -132,8 +132,8 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
                   className={`
                     flex items-center space-x-3 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-200
                     ${active 
-                      ? 'bg-[#F67280] text-white font-semibold shadow-sm' 
-                      : 'text-[#355C7D] [@media(hover:hover)]:hover:bg-[#FFB7A5] [@media(hover:hover)]:hover:text-[#355C7D] active:bg-[#F67280] active:text-white'}
+                      ? 'bg-[#CF6D86] text-white font-semibold shadow-sm' 
+                      : 'text-[#355C7D] [@media(hover:hover)]:hover:bg-[#FFB7A5] [@media(hover:hover)]:hover:text-[#355C7D] active:bg-[#CF6D86] active:text-white'}
                   `}
                 >
                   <Icon className={`h-4 w-4 ${active ? 'text-white' : 'text-[#6C5B7B]'}`} />

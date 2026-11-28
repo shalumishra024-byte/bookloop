@@ -20,6 +20,63 @@ const formatPendingDuration = (hours?: number): string => {
   return `${remHours}h ${totalMinutes % 60}m`;
 };
 
+const MAX_PENDING_HOURS = 168; // 7 days
+
+interface DemoQueueSample {
+  id: string;
+  studentName: string;
+  bookTitle: string;
+  rawImpactScore: number;
+  pendingHours: number;
+}
+
+const DEMO_QUEUE_SAMPLES: DemoQueueSample[] = [
+  {
+    id: 'demo-priya',
+    studentName: 'Priya Sharma',
+    bookTitle: 'Database System Concepts',
+    rawImpactScore: 6,
+    pendingHours: 72, // 3d 0h
+  },
+  {
+    id: 'demo-neha',
+    studentName: 'Neha Singh',
+    bookTitle: 'Database System Concepts',
+    rawImpactScore: 12,
+    pendingHours: 156, // 6d 12h
+  },
+  {
+    id: 'demo-rohan',
+    studentName: 'Rohan Mehta',
+    bookTitle: 'Database System Concepts',
+    rawImpactScore: 24,
+    pendingHours: 60, // 2d 12h
+  },
+];
+
+const computeDemoQueue = (maxImpactScore: number) => {
+  const scaleMax = Math.max(maxImpactScore, 10);
+  return DEMO_QUEUE_SAMPLES.map((sample) => {
+    const timeScore = Number(Math.min(100, (sample.pendingHours / MAX_PENDING_HOURS) * 100).toFixed(2));
+    const normalizedImpactScore = Number(Math.min(100, (sample.rawImpactScore / scaleMax) * 100).toFixed(2));
+    const priorityScore = Number(((0.70 * timeScore) + (0.30 * normalizedImpactScore)).toFixed(2));
+    return {
+      ...sample,
+      timeScore,
+      normalizedImpactScore,
+      priorityScore,
+    };
+  })
+    .sort((a, b) => {
+      if (b.priorityScore !== a.priorityScore) return b.priorityScore - a.priorityScore;
+      return b.pendingHours - a.pendingHours;
+    })
+    .map((item, idx) => ({
+      ...item,
+      queuePosition: idx + 1,
+    }));
+};
+
 export const LibrarianBorrowings: React.FC = () => {
   const [requests, setRequests] = useState<BorrowRequest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -111,6 +168,8 @@ export const LibrarianBorrowings: React.FC = () => {
 
   const currentAvailable = liveBook?.availableCopies ?? selectedReq?.bookAvailableCopies ?? 0;
   const currentTotal = liveBook?.totalCopies ?? selectedReq?.bookTotalCopies;
+  const maxImpactUsed = requests[0]?.maxImpactScoreUsed ?? 24;
+  const demoQueue = computeDemoQueue(maxImpactUsed);
 
   return (
     <div className="space-y-6">
@@ -312,6 +371,77 @@ export const LibrarianBorrowings: React.FC = () => {
               </TableBody>
             </Table>
           )}
+        </CardContent>
+      </Card>
+
+      {/* Demo Priority Queue (Illustrative Only — Separate from Production Data) */}
+      <Card className="border-dashed border-2 border-[#6C5B7B]/40 bg-[#FFE4D6]/25">
+        <CardHeader className="py-4 border-b border-[#FFB7A5]/60">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center space-x-2">
+              <CardTitle className="text-base text-[#355C7D]">Demo Priority Queue</CardTitle>
+              <Badge variant="outline" className="text-[10px] font-mono bg-white text-[#6C5B7B] border-[#6C5B7B]/40">
+                Demo / Example Only
+              </Badge>
+            </div>
+            <span className="text-[11px] text-[#6C5B7B]">
+              Sample illustration • Does not affect real requests, scores, or inventory
+            </span>
+          </div>
+          <p className="text-xs text-[#6C5B7B] pt-1 leading-relaxed">
+            Borrowing requests are prioritized using 70% waiting time and 30% Impact Score. Requests that have been waiting longer may receive higher priority even if their Impact Score is lower. Priority determines queue order only and does not automatically approve a request.
+          </p>
+        </CardHeader>
+        <CardContent className="pt-3">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Queue Position</TableHead>
+                <TableHead>Student Name</TableHead>
+                <TableHead>Impact Score</TableHead>
+                <TableHead>Pending Duration</TableHead>
+                <TableHead>Time Score</TableHead>
+                <TableHead>Priority Score</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {demoQueue.map((item) => (
+                <TableRow key={item.id}>
+                  <TableCell>
+                    <Badge
+                      variant={item.queuePosition === 1 ? 'default' : 'secondary'}
+                      className="font-mono text-xs"
+                    >
+                      #{item.queuePosition}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <div className="space-y-0.5">
+                      <span className="font-semibold text-xs block">{item.studentName}</span>
+                      <span className="text-[10px] text-muted-foreground">Sample: {item.bookTitle}</span>
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-xs">
+                    <span className="font-bold text-amber-700 dark:text-amber-400">{item.rawImpactScore} pts</span>
+                    <span className="text-[10px] text-muted-foreground block">
+                      ({item.normalizedImpactScore.toFixed(1)} / 100)
+                    </span>
+                  </TableCell>
+                  <TableCell className="text-xs font-medium text-[#355C7D]">
+                    {formatPendingDuration(item.pendingHours)}
+                  </TableCell>
+                  <TableCell className="text-xs font-mono text-[#6C5B7B]">
+                    {item.timeScore.toFixed(1)} / 100
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant="default" className="font-mono text-xs">
+                      {item.priorityScore.toFixed(2)}
+                    </Badge>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </CardContent>
       </Card>
 

@@ -236,6 +236,15 @@ class LibraryService {
     return res.json();
   }
 
+  async digitalApproveDonationRequest(donationId: string, librarianNotes?: string): Promise<boolean> {
+    const res = await fetch(`${API_BASE}/donations/${donationId}/digital-approve`, {
+      method: 'POST',
+      headers: this.getHeaders(),
+      body: JSON.stringify({ notes: librarianNotes }),
+    });
+    return res.ok;
+  }
+
   async approveDonationRequest(
     donationId: string,
     verifiedCondition: BookCondition,

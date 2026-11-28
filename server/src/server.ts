@@ -1196,6 +1196,30 @@ app.post('/api/donations', authenticateToken, requireRole(['STUDENT']), async (r
   }
 });
 
+// Stage 1: Digital Approval (marks donation eligible for physical review; NO Impact Score or inventory update)
+app.post('/api/donations/:id/digital-approve', authenticateToken, requireRole(['LIBRARIAN']), async (req, res) => {
+  try {
+    const { notes } = req.body;
+    const updated = await prisma.donationRequest.updateMany({
+      where: { id: req.params.id, status: 'PENDING' },
+      data: {
+        status: 'DIGITALLY_APPROVED',
+        librarianNotes: notes || 'Digitally approved. Please submit the physical book to the library for Stage 2 verification.',
+        reviewedAt: new Date(),
+      },
+    });
+
+    if (updated.count === 0) {
+      return res.status(400).json({ error: 'Donation request is not pending digital review' });
+    }
+
+    res.json({ success: true, status: 'DIGITALLY_APPROVED' });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Stage 2: Physical Book Review & Final Approval (awards Impact Points + adds Book & BookCopy atomically)
 app.post('/api/donations/:id/approve', authenticateToken, requireRole(['LIBRARIAN']), async (req, res) => {
   try {
     const { verifiedCondition = 'EXCELLENT', verifiedQualityRating, notes, targetCategory } = req.body;
@@ -1203,8 +1227,16 @@ app.post('/api/donations/:id/approve', authenticateToken, requireRole(['LIBRARIA
       where: { id: req.params.id },
       include: { student: true },
     });
-    if (!donation || donation.status !== 'PENDING') {
-      return res.status(400).json({ error: 'Donation request is not pending' });
+    if (!donation) {
+      return res.status(404).json({ error: 'Donation request not found' });
+    }
+    if (donation.status !== 'DIGITALLY_APPROVED') {
+      return res.status(400).json({
+        error:
+          donation.status === 'PENDING'
+            ? 'Stage 1 Digital Approval is required before physical approval.'
+            : 'Donation request has already been finalized.',
+      });
     }
 
     const pointsMap: Record<string, number> = { EXCELLENT: 10, GOOD: 7, ACCEPTABLE: 4 };
@@ -1215,15 +1247,10 @@ app.post('/api/donations/:id/approve', authenticateToken, requireRole(['LIBRARIA
     const points = finalRating; // Final impact points derive strictly from Librarian's verified quality rating (1-10)
     const category = targetCategory || donation.category || 'General';
 
-    // Atomic transaction:
-    // 1. Mark donation approved with Librarian's verified quality rating and final points
-    // 2. Increase student's Impact Score and totalDonations
-    // 3. Create Book in catalog with source: DONATION
-    // 4. Create BookCopy
-    // 5. Create ImpactScoreTransaction audit record
+    // Atomic transaction with optimistic status guard to prevent duplicate point awards or inventory
     await prisma.$transaction(async (tx) => {
-      await tx.donationRequest.update({
-        where: { id: donation.id },
+      const claim = await tx.donationRequest.updateMany({
+        where: { id: donation.id, status: 'DIGITALLY_APPROVED' },
         data: {
           status: 'APPROVED',
           condition: verifiedCondition as BookCondition,
@@ -1233,6 +1260,10 @@ app.post('/api/donations/:id/approve', authenticateToken, requireRole(['LIBRARIA
           reviewedAt: new Date(),
         },
       });
+
+      if (claim.count === 0) {
+        throw new Error('ALREADY_FINALIZED');
+      }
 
       const profile = await tx.studentProfile.findFirst({ where: { userId: donation.studentId } });
       if (profile) {
@@ -1249,7 +1280,7 @@ app.post('/api/donations/:id/approve', authenticateToken, requireRole(['LIBRARIA
             studentProfileId: profile.id,
             donationRequestId: donation.id,
             pointsAwarded: points,
-            reason: `Approved book donation: ${donation.title} (Verified Rating: ${finalRating}/10, ${verifiedCondition})`,
+            reason: `Physically verified & approved donation: ${donation.title} (Verified Rating: ${finalRating}/10, ${verifiedCondition})`,
           },
         });
       }
@@ -1282,6 +1313,9 @@ app.post('/api/donations/:id/approve', authenticateToken, requireRole(['LIBRARIA
 
     res.json({ success: true, verifiedQualityRating: finalRating, pointsAwarded: points });
   } catch (err: any) {
+    if (err?.message === 'ALREADY_FINALIZED') {
+      return res.status(400).json({ error: 'Donation request has already been finalized.' });
+    }
     res.status(500).json({ error: err.message });
   }
 });
@@ -1294,8 +1328,11 @@ app.post('/api/donations/:id/reject', authenticateToken, requireRole(['LIBRARIAN
       ? Math.min(10, Math.max(1, Math.round(rawVerified)))
       : undefined;
 
-    await prisma.donationRequest.update({
-      where: { id: req.params.id },
+    const updated = await prisma.donationRequest.updateMany({
+      where: {
+        id: req.params.id,
+        status: { in: ['PENDING', 'DIGITALLY_APPROVED'] },
+      },
       data: {
         status: 'REJECTED',
         pointsAwarded: 0,
@@ -1304,6 +1341,11 @@ app.post('/api/donations/:id/reject', authenticateToken, requireRole(['LIBRARIAN
         reviewedAt: new Date(),
       },
     });
+
+    if (updated.count === 0) {
+      return res.status(400).json({ error: 'Donation request has already been finalized.' });
+    }
+
     res.json({ success: true });
   } catch (err: any) {
     res.status(500).json({ error: err.message });

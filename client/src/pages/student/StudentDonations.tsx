@@ -210,7 +210,12 @@ export const StudentDonations: React.FC = () => {
                     )}
                     {don.status === 'PENDING' && (
                       <span className="text-[11px] text-muted-foreground">
-                        Suggested: {don.suggestedPoints} pts
+                        Suggested: {don.suggestedPoints} pts (Awaiting digital review)
+                      </span>
+                    )}
+                    {don.status === 'DIGITALLY_APPROVED' && (
+                      <span className="text-[11px] text-amber-700 font-medium">
+                        Submit physical book to library for final review
                       </span>
                     )}
                     <Badge
@@ -219,7 +224,7 @@ export const StudentDonations: React.FC = () => {
                       }
                       className="text-xs"
                     >
-                      {don.status}
+                      {don.status === 'DIGITALLY_APPROVED' ? 'DIGITALLY APPROVED' : don.status}
                     </Badge>
                   </div>
                 </div>

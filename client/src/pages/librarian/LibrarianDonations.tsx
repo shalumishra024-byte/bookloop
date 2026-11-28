@@ -13,7 +13,7 @@ export const LibrarianDonations: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [donations, setDonations] = useState<DonationRequest[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filterStatus, setFilterStatus] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('ALL');
+  const [filterStatus, setFilterStatus] = useState<'ALL' | 'PENDING' | 'DIGITALLY_APPROVED' | 'APPROVED' | 'REJECTED'>('ALL');
 
   // Inspection & Quality Verification modal state
   const [inspectDonation, setInspectDonation] = useState<DonationRequest | null>(null);
@@ -58,27 +58,36 @@ export const LibrarianDonations: React.FC = () => {
     loadDonations();
   }, []);
 
-  const handleDecision = async (decision: 'APPROVE' | 'REJECT') => {
+  const handleDecision = async (decision: 'DIGITAL_APPROVE' | 'APPROVE' | 'REJECT') => {
     if (!inspectDonation) return;
     setProcessing(true);
     setErrorMsg(null);
     try {
-      if (decision === 'APPROVE') {
+      if (decision === 'DIGITAL_APPROVE') {
+        const ok = await libraryService.digitalApproveDonationRequest(
+          inspectDonation.id,
+          notes || 'Digitally approved. Please submit the physical book to the library for Stage 2 verification.'
+        );
+        if (!ok) throw new Error('Failed to digitally approve donation request.');
+        setMsg(
+          'Stage 1 Digital Approval complete! Awaiting physical book submission for Stage 2 review (Impact Score & inventory unchanged).'
+        );
+      } else if (decision === 'APPROVE') {
         const ok = await libraryService.approveDonationRequest(
           inspectDonation.id,
           verifiedCondition,
           verifiedRating,
-          notes || `Verified at ${verifiedRating}/10 by librarian.`
+          notes || `Physically verified at ${verifiedRating}/10 by librarian.`
         );
-        if (!ok) throw new Error('Failed to approve donation request.');
+        if (!ok) throw new Error('Failed to physically approve donation request.');
         setMsg(
-          `Donation approved! Verified quality: ${verifiedRating}/10 (+${verifiedRating} Impact Points awarded and book added to catalog).`
+          `Stage 2 Physical Approval complete! Verified quality: ${verifiedRating}/10 (+${verifiedRating} Impact Points awarded and book added to catalog).`
         );
       } else {
         const ok = await libraryService.rejectDonationRequest(
           inspectDonation.id,
           notes || 'Did not meet library physical condition criteria.',
-          verifiedRating
+          inspectDonation.status === 'DIGITALLY_APPROVED' ? verifiedRating : undefined
         );
         if (!ok) throw new Error('Failed to reject donation request.');
         setMsg('Donation request rejected (0 Impact Points awarded).');
@@ -99,6 +108,7 @@ export const LibrarianDonations: React.FC = () => {
   );
 
   const pendingCount = donations.filter((d) => d.status === 'PENDING').length;
+  const physicalCount = donations.filter((d) => d.status === 'DIGITALLY_APPROVED').length;
 
   return (
     <div className="space-y-6">
@@ -109,8 +119,8 @@ export const LibrarianDonations: React.FC = () => {
             Inspect student-submitted photographs, verify final quality rating (1–10), and award Impact Points
           </p>
         </div>
-        <div className="flex items-center gap-1.5">
-          {(['ALL', 'PENDING', 'APPROVED', 'REJECTED'] as const).map((status) => (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(['ALL', 'PENDING', 'DIGITALLY_APPROVED', 'APPROVED', 'REJECTED'] as const).map((status) => (
             <Button
               key={status}
               size="sm"
@@ -123,7 +133,13 @@ export const LibrarianDonations: React.FC = () => {
               }`}
               onClick={() => setFilterStatus(status)}
             >
-              {status === 'ALL' ? `All (${donations.length})` : status === 'PENDING' ? `Pending (${pendingCount})` : status}
+              {status === 'ALL'
+                ? `All (${donations.length})`
+                : status === 'PENDING'
+                ? `Pending (${pendingCount})`
+                : status === 'DIGITALLY_APPROVED'
+                ? `Physical Review (${physicalCount})`
+                : status}
             </Button>
           ))}
         </div>
@@ -217,7 +233,16 @@ export const LibrarianDonations: React.FC = () => {
                         onClick={() => openInspection(don)}
                       >
                         <Eye className="h-3.5 w-3.5 mr-1.5" />
-                        Inspect & Verify
+                        Stage 1: Digital Review
+                      </Button>
+                    ) : don.status === 'DIGITALLY_APPROVED' ? (
+                      <Button
+                        size="sm"
+                        className="h-8 text-xs"
+                        onClick={() => openInspection(don)}
+                      >
+                        <ShieldCheck className="h-3.5 w-3.5 mr-1.5" />
+                        Stage 2: Physical Review
                       </Button>
                     ) : (
                       <div className="text-right space-y-1">
@@ -357,6 +382,25 @@ export const LibrarianDonations: React.FC = () => {
 
               {inspectDonation.status === 'PENDING' ? (
                 <>
+                  <div className="p-2.5 rounded bg-[#FFE4D6]/60 border border-[#FFB7A5] text-xs text-[#111111]">
+                    <strong>Stage 1 — Digital Review:</strong> Approving here marks this donation eligible for physical book submission. Impact Score and library inventory are updated only after Stage 2 Physical Review.
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium">Digital Review Note</label>
+                    <textarea
+                      className="w-full rounded-md border border-input bg-card text-card-foreground p-2 text-xs"
+                      rows={2}
+                      placeholder="e.g. Photos and book details look valid; please bring physical copy to the library desk."
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                    />
+                  </div>
+                </>
+              ) : inspectDonation.status === 'DIGITALLY_APPROVED' ? (
+                <>
+                  <div className="p-2.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-xs text-[#111111]">
+                    <strong>Stage 2 — Physical Book Review:</strong> Confirm the physical book matches the submitted details and photos, then assign final condition &amp; Impact Points.
+                  </div>
                   <div className="space-y-1">
                     <label className="text-xs font-medium">Verified Book Condition *</label>
                     <select
@@ -402,11 +446,11 @@ export const LibrarianDonations: React.FC = () => {
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-xs font-medium">Librarian Review Note</label>
+                    <label className="text-xs font-medium">Physical Verification Note</label>
                     <textarea
                       className="w-full rounded-md border border-input bg-card text-card-foreground p-2 text-xs"
                       rows={2}
-                      placeholder="e.g. Inspected photos and physical copy; verified rating 7/10."
+                      placeholder="e.g. Inspected physical copy; verified rating 7/10."
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
                     />
@@ -444,12 +488,33 @@ export const LibrarianDonations: React.FC = () => {
               </Button>
               <Button
                 size="sm"
+                onClick={() => handleDecision('DIGITAL_APPROVE')}
+                disabled={processing}
+              >
+                <Check className="h-3.5 w-3.5 mr-1" />
+                {processing ? 'Processing...' : 'Digitally Approve'}
+              </Button>
+            </>
+          )}
+          {inspectDonation?.status === 'DIGITALLY_APPROVED' && (
+            <>
+              <Button
+                size="sm"
+                variant="destructive"
+                onClick={() => handleDecision('REJECT')}
+                disabled={processing}
+              >
+                <X className="h-3.5 w-3.5 mr-1" />
+                {processing ? 'Processing...' : 'Physically Reject'}
+              </Button>
+              <Button
+                size="sm"
                 className="bg-emerald-600 border-emerald-600 text-white [@media(hover:hover)]:hover:bg-emerald-700 [@media(hover:hover)]:hover:text-white [@media(hover:hover)]:hover:border-emerald-700"
                 onClick={() => handleDecision('APPROVE')}
                 disabled={processing}
               >
                 <Check className="h-3.5 w-3.5 mr-1" />
-                {processing ? 'Processing...' : `Approve & Award ${verifiedRating} pts`}
+                {processing ? 'Processing...' : `Physically Approve & Award ${verifiedRating} pts`}
               </Button>
             </>
           )}

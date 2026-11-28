@@ -198,6 +198,7 @@ model BorrowTransaction {
 
 enum DonationStatus {
   PENDING
+  DIGITALLY_APPROVED
   APPROVED
   REJECTED
 }

@@ -35,12 +35,12 @@ export const LibrarianDashboard: React.FC = () => {
     const [s, b, d, i] = await Promise.all([
       libraryService.getLibrarianStats(),
       libraryService.getBorrowRequests({ status: 'PENDING' }),
-      libraryService.getDonationRequests({ status: 'PENDING' }),
+      libraryService.getDonationRequests(),
       libraryService.getBorrowTransactions({ status: 'ISSUED' }),
     ]);
     setStats(s);
     setPendingBorrow(b);
-    setPendingDonations(d);
+    setPendingDonations(d.filter((don) => don.status === 'PENDING' || don.status === 'DIGITALLY_APPROVED'));
     setRecentIssued(i);
     setLoading(false);
   };

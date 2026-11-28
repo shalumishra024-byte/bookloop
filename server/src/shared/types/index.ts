@@ -121,7 +121,7 @@ export interface BorrowTransaction {
   status: BorrowTransactionStatus;
 }
 
-export type DonationStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+export type DonationStatus = 'PENDING' | 'DIGITALLY_APPROVED' | 'APPROVED' | 'REJECTED';
 
 export interface DonationRequest {
   id: string;

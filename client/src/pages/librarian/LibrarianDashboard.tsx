@@ -177,7 +177,7 @@ export const LibrarianDashboard: React.FC = () => {
                           : `Available Copies: ${req.bookAvailableCopies}${req.bookTotalCopies !== undefined ? ` / ${req.bookTotalCopies}` : ''}`}
                       </Badge>
                       <span className="text-[10px] text-muted-foreground">
-                        Requested: {formatDate(req.requestDate)}
+                        Priority: <strong className="text-[#355C7D]">{req.priorityScore !== undefined ? req.priorityScore.toFixed(1) : '—'}</strong> • Impact: {req.impactScoreAtRequest} pts • Requested: {formatDate(req.requestDate)}
                       </span>
                     </div>
                   </div>

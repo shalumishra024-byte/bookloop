@@ -581,37 +581,74 @@ app.get('/api/borrow/requests', authenticateToken, async (req: AuthenticatedRequ
     }
     if (status && status !== 'ALL') where.status = status as BorrowRequestStatus;
 
-    const requests = await prisma.borrowRequest.findMany({
-      where,
-      orderBy: { requestDate: 'desc' },
-      include: {
-        student: { select: { name: true, email: true, studentProfile: { select: { studentId: true } } } },
-        book: { select: { title: true, author: true, availableCopies: true, totalCopies: true } },
-        copy: { select: { copyNumber: true } },
-      },
+    const [requests, maxImpactAgg] = await Promise.all([
+      prisma.borrowRequest.findMany({
+        where,
+        orderBy: { requestDate: 'desc' },
+        include: {
+          student: { select: { name: true, email: true, studentProfile: { select: { studentId: true, impactScore: true } } } },
+          book: { select: { title: true, author: true, availableCopies: true, totalCopies: true } },
+          copy: { select: { copyNumber: true } },
+        },
+      }),
+      prisma.studentProfile.aggregate({
+        _max: { impactScore: true },
+      }),
+    ]);
+
+    const maxImpactScoreUsed = Math.max(maxImpactAgg._max.impactScore ?? 0, 10);
+    const nowMs = Date.now();
+    const MAX_PENDING_HOURS = 168; // 7 days
+
+    const formatted = requests.map(r => {
+      const currentImpact = r.student.studentProfile?.impactScore ?? r.impactScoreAtRequest;
+      const pendingHours = Math.max(0, (nowMs - r.requestDate.getTime()) / (1000 * 60 * 60));
+      const timeScore = Number(Math.min(100, (pendingHours / MAX_PENDING_HOURS) * 100).toFixed(2));
+      const normalizedImpactScore = Number(Math.min(100, (currentImpact / maxImpactScoreUsed) * 100).toFixed(2));
+      const priorityScore = Number(((0.70 * timeScore) + (0.30 * normalizedImpactScore)).toFixed(2));
+
+      return {
+        id: r.id,
+        studentId: r.studentId,
+        studentName: r.student.name,
+        studentEmail: r.student.email,
+        studentRollNo: r.student.studentProfile?.studentId || 'N/A',
+        bookId: r.bookId,
+        bookTitle: r.book.title,
+        bookAuthor: r.book.author,
+        bookAvailableCopies: r.book.availableCopies,
+        bookTotalCopies: r.book.totalCopies,
+        bookCopyId: r.bookCopyId || undefined,
+        copyNumber: r.copy?.copyNumber || undefined,
+        requestDate: r.requestDate.toISOString(),
+        status: r.status,
+        pickupDeadline: r.pickupDeadline ? r.pickupDeadline.toISOString() : undefined,
+        pickupWindowHours: r.pickupWindowHours,
+        impactScoreAtRequest: currentImpact,
+        pendingHours: Number(pendingHours.toFixed(2)),
+        timeScore,
+        normalizedImpactScore,
+        priorityScore,
+        maxImpactScoreUsed,
+        librarianNotes: r.librarianNotes || undefined,
+        reviewDate: r.reviewDate ? r.reviewDate.toISOString() : undefined,
+      };
     });
 
-    const formatted = requests.map(r => ({
-      id: r.id,
-      studentId: r.studentId,
-      studentName: r.student.name,
-      studentEmail: r.student.email,
-      studentRollNo: r.student.studentProfile?.studentId || 'N/A',
-      bookId: r.bookId,
-      bookTitle: r.book.title,
-      bookAuthor: r.book.author,
-      bookAvailableCopies: r.book.availableCopies,
-      bookTotalCopies: r.book.totalCopies,
-      bookCopyId: r.bookCopyId || undefined,
-      copyNumber: r.copy?.copyNumber || undefined,
-      requestDate: r.requestDate.toISOString(),
-      status: r.status,
-      pickupDeadline: r.pickupDeadline ? r.pickupDeadline.toISOString() : undefined,
-      pickupWindowHours: r.pickupWindowHours,
-      impactScoreAtRequest: r.impactScoreAtRequest,
-      librarianNotes: r.librarianNotes || undefined,
-      reviewDate: r.reviewDate ? r.reviewDate.toISOString() : undefined,
-    }));
+    // Order PENDING requests by Priority Score DESC, then older requestDate ASC; non-pending follow by requestDate DESC
+    formatted.sort((a, b) => {
+      const aPending = a.status === 'PENDING';
+      const bPending = b.status === 'PENDING';
+      if (aPending && !bPending) return -1;
+      if (!aPending && bPending) return 1;
+      if (aPending && bPending) {
+        if (b.priorityScore !== a.priorityScore) {
+          return b.priorityScore - a.priorityScore;
+        }
+        return new Date(a.requestDate).getTime() - new Date(b.requestDate).getTime();
+      }
+      return new Date(b.requestDate).getTime() - new Date(a.requestDate).getTime();
+    });
 
     res.json(formatted);
   } catch (err: any) {

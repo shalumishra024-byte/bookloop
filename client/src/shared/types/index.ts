@@ -95,6 +95,11 @@ export interface BorrowRequest {
   pickupDeadline?: string;
   pickupWindowHours?: number;
   impactScoreAtRequest: number;
+  pendingHours?: number;
+  timeScore?: number;
+  normalizedImpactScore?: number;
+  priorityScore?: number;
+  maxImpactScoreUsed?: number;
   librarianNotes?: string;
   reviewDate?: string;
 }

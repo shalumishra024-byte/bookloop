@@ -7,7 +7,18 @@ import { Badge } from '@/components/ui/badge';
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from '@/components/ui/table';
 import { Dialog, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { formatDate, formatRelativeTime } from '@/lib/utils';
-import { AlertTriangle, BookOpen, Check, RefreshCw, Sparkles } from 'lucide-react';
+import { AlertTriangle, BookOpen, Check, Clock, Info, RefreshCw, Sparkles } from 'lucide-react';
+
+const formatPendingDuration = (hours?: number): string => {
+  if (hours === undefined || hours < 0) return '—';
+  const totalMinutes = Math.floor(hours * 60);
+  if (totalMinutes < 1) return 'Just now';
+  if (totalMinutes < 60) return `${totalMinutes}m`;
+  const days = Math.floor(hours / 24);
+  const remHours = Math.floor(hours % 24);
+  if (days > 0) return `${days}d ${remHours}h`;
+  return `${remHours}h ${totalMinutes % 60}m`;
+};
 
 export const LibrarianBorrowings: React.FC = () => {
   const [requests, setRequests] = useState<BorrowRequest[]>([]);
@@ -106,9 +117,27 @@ export const LibrarianBorrowings: React.FC = () => {
       <div className="pb-2 border-b border-border">
         <h1 className="text-2xl font-bold tracking-tight">Borrowing Requests Management</h1>
         <p className="text-sm text-muted-foreground">
-          Review student borrowing submissions, define pickup deadlines, and mark physical copy collection as Issued
+          Pending requests are ranked by waiting time and student Impact Score; librarians review inventory and approve manually
         </p>
       </div>
+
+      {/* Priority Formula Transparency Card */}
+      <Card className="border-[#FFB7A5] bg-[#FFE4D6]/40">
+        <CardContent className="p-4 flex items-start space-x-3">
+          <Info className="h-4 w-4 text-[#355C7D] mt-0.5 flex-shrink-0" />
+          <div className="space-y-1 text-xs">
+            <p className="font-semibold text-[#355C7D]">
+              Transparent Queue Priority Formula: <span className="font-mono">Priority Score = (0.70 × Time Score) + (0.30 × Impact Score)</span>
+            </p>
+            <p className="text-[#6C5B7B] leading-relaxed">
+              <strong>Time Score (0–100):</strong> Pending duration normalized up to 7 days (168 hours; capped at 100 after 7 days).{' '}
+              <strong>Impact Score (0–100):</strong> Student&apos;s verified donation Impact Score scaled against the library&apos;s highest Impact Score
+              {requests[0]?.maxImpactScoreUsed ? ` (${requests[0].maxImpactScoreUsed} pts)` : ''}.{' '}
+              Ties show the older request first. Priority determines queue order only—requests are never auto-approved.
+            </p>
+          </div>
+        </CardContent>
+      </Card>
 
       {notification && (
         <div className="p-3 text-xs bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 rounded-md font-medium">
@@ -134,8 +163,9 @@ export const LibrarianBorrowings: React.FC = () => {
                   <TableHead>Student</TableHead>
                   <TableHead>Book &amp; Author</TableHead>
                   <TableHead>Inventory</TableHead>
+                  <TableHead>Pending Duration</TableHead>
                   <TableHead>Impact Score</TableHead>
-                  <TableHead>Requested On</TableHead>
+                  <TableHead>Priority Score</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Copy &amp; Deadline</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
@@ -175,14 +205,42 @@ export const LibrarianBorrowings: React.FC = () => {
                         )}
                       </div>
                     </TableCell>
-                    <TableCell>
-                      <span className="inline-flex items-center text-xs font-bold text-amber-700 dark:text-amber-400">
-                        <Sparkles className="h-3 w-3 mr-1 fill-amber-500" />
-                        {r.impactScoreAtRequest} pts
-                      </span>
+                    <TableCell className="text-xs">
+                      {r.status === 'PENDING' ? (
+                        <div className="space-y-0.5">
+                          <span className="inline-flex items-center font-medium text-[#355C7D]">
+                            <Clock className="h-3 w-3 mr-1 text-[#6C5B7B]" />
+                            {formatPendingDuration(r.pendingHours)}
+                          </span>
+                          <span className="text-[10px] text-muted-foreground block">
+                            {formatDate(r.requestDate)}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground">{formatDate(r.requestDate)}</span>
+                      )}
                     </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
-                      {formatDate(r.requestDate)}
+                    <TableCell>
+                      <div className="space-y-0.5">
+                        <span className="inline-flex items-center text-xs font-bold text-amber-700 dark:text-amber-400">
+                          <Sparkles className="h-3 w-3 mr-1 fill-amber-500" />
+                          {r.impactScoreAtRequest} pts
+                        </span>
+                        {r.normalizedImpactScore !== undefined && (
+                          <span className="text-[10px] text-muted-foreground block">
+                            {r.normalizedImpactScore}/100
+                          </span>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      {r.status === 'PENDING' && r.priorityScore !== undefined ? (
+                        <Badge variant="default" className="font-mono text-[11px]">
+                          {r.priorityScore.toFixed(1)}
+                        </Badge>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      )}
                     </TableCell>
                     <TableCell>
                       <Badge
@@ -281,6 +339,9 @@ export const LibrarianBorrowings: React.FC = () => {
               )}
               <p className="text-xs text-muted-foreground">
                 Student: <strong>{selectedReq.studentName}</strong> ({selectedReq.studentRollNo}) • Impact Score: {selectedReq.impactScoreAtRequest} pts
+                {selectedReq.status === 'PENDING' && selectedReq.priorityScore !== undefined && (
+                  <> • Waiting: {formatPendingDuration(selectedReq.pendingHours)} • Priority: <strong>{selectedReq.priorityScore.toFixed(1)}</strong></>
+                )}
               </p>
             </div>
 

@@ -89,7 +89,7 @@ export const Login: React.FC = () => {
                     className={`w-full text-xs font-medium flex items-center justify-center ${
                       selectedRole === 'STUDENT'
                         ? ''
-                        : '!bg-[#FFB7A5]/45 !text-[#355C7D] !border-[#FFB7A5] [@media(hover:hover)]:hover:!bg-[#FFB7A5] [@media(hover:hover)]:hover:!text-[#355C7D]'
+                        : '!bg-[#FFB7A5]/45 !text-[#111111] !border-[#FFB7A5] [@media(hover:hover)]:hover:!bg-[#FFB7A5] [@media(hover:hover)]:hover:!text-[#111111]'
                     }`}
                     onClick={() => {
                       setSelectedRole('STUDENT');
@@ -106,7 +106,7 @@ export const Login: React.FC = () => {
                     className={`w-full text-xs font-medium flex items-center justify-center ${
                       selectedRole === 'LIBRARIAN'
                         ? ''
-                        : '!bg-[#FFB7A5]/45 !text-[#355C7D] !border-[#FFB7A5] [@media(hover:hover)]:hover:!bg-[#FFB7A5] [@media(hover:hover)]:hover:!text-[#355C7D]'
+                        : '!bg-[#FFB7A5]/45 !text-[#111111] !border-[#FFB7A5] [@media(hover:hover)]:hover:!bg-[#FFB7A5] [@media(hover:hover)]:hover:!text-[#111111]'
                     }`}
                     onClick={() => {
                       setSelectedRole('LIBRARIAN');

@@ -14,23 +14,23 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       'inline-flex items-center justify-center whitespace-nowrap rounded-lg text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#CF6D86] disabled:pointer-events-none disabled:opacity-50 select-none active:scale-[0.98]';
 
     const primaryButtonStyle =
-      'bg-[#CF6D86] text-white border border-[#CF6D86] shadow-sm [@media(hover:hover)]:hover:bg-[#FFB7A5] [@media(hover:hover)]:hover:text-[#355C7D] [@media(hover:hover)]:hover:border-[#CF6D86] active:bg-[#B85871] active:text-white active:border-[#B85871]';
+      'bg-[#CF6D86] text-white border border-[#CF6D86] shadow-sm [@media(hover:hover)]:hover:bg-[#FFB7A5] [@media(hover:hover)]:hover:text-[#111111] [@media(hover:hover)]:hover:border-[#CF6D86] active:bg-[#B85871] active:text-white active:border-[#B85871]';
 
     const secondaryButtonStyle =
-      'bg-[#6C5B7B] text-white border border-[#6C5B7B] shadow-sm [@media(hover:hover)]:hover:bg-[#FFB7A5] [@media(hover:hover)]:hover:text-[#355C7D] [@media(hover:hover)]:hover:border-[#6C5B7B] active:bg-[#574865] active:text-white';
+      'bg-[#CF6D86] text-white border border-[#CF6D86] shadow-sm [@media(hover:hover)]:hover:bg-[#FFB7A5] [@media(hover:hover)]:hover:text-[#111111] [@media(hover:hover)]:hover:border-[#CF6D86] active:bg-[#B85871] active:text-white';
 
     const outlineButtonStyle =
-      'bg-white text-[#6C5B7B] border border-[#FFB7A5] shadow-sm [@media(hover:hover)]:hover:bg-[#FFB7A5] [@media(hover:hover)]:hover:text-[#355C7D] [@media(hover:hover)]:hover:border-[#CF6D86] active:bg-[#CF6D86] active:text-white';
+      'bg-white text-[#111111] border border-[#FFB7A5] shadow-sm [@media(hover:hover)]:hover:bg-[#FFB7A5] [@media(hover:hover)]:hover:text-[#111111] [@media(hover:hover)]:hover:border-[#CF6D86] active:bg-[#CF6D86] active:text-white';
 
     const variants = {
       default: primaryButtonStyle,
       secondary: secondaryButtonStyle,
       outline: outlineButtonStyle,
       destructive:
-        'bg-destructive text-destructive-foreground border border-destructive shadow-sm [@media(hover:hover)]:hover:bg-[#FFB7A5] [@media(hover:hover)]:hover:text-[#355C7D] [@media(hover:hover)]:hover:border-destructive active:bg-destructive/90 active:text-white',
+        'bg-destructive text-destructive-foreground border border-destructive shadow-sm [@media(hover:hover)]:hover:bg-[#FFB7A5] [@media(hover:hover)]:hover:text-[#111111] [@media(hover:hover)]:hover:border-destructive active:bg-destructive/90 active:text-white',
       ghost:
-        'bg-transparent text-[#355C7D] [@media(hover:hover)]:hover:bg-[#FFB7A5]/60 [@media(hover:hover)]:hover:text-[#355C7D] active:bg-[#FFB7A5] active:text-[#355C7D]',
-      link: 'text-[#CF6D86] underline-offset-4 hover:underline',
+        'bg-transparent text-[#111111] [@media(hover:hover)]:hover:bg-[#FFB7A5]/60 [@media(hover:hover)]:hover:text-[#111111] active:bg-[#FFB7A5] active:text-[#111111]',
+      link: 'text-[#111111] font-semibold underline-offset-4 hover:underline',
     };
 
     const sizes = {

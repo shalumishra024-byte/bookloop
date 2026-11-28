@@ -4,22 +4,22 @@
 
 @layer base {
   :root {
-    /* BookLoop Soft Peach Theme: #FFE4D6 background, #FFFFFF cards, #FFB7A5 secondary surfaces, #F67280 primary, #6C5B7B secondary text, #355C7D main text */
+    /* BookLoop Theme: Soft Peach (#FFE4D6) background + White cards + Logo Pink (#CF6D86) + Dark Black text (#111111) */
     --background: 20 100% 92%;
-    --foreground: 208 40% 35%;
+    --foreground: 0 0% 7%;
     --card: 0 0% 100%;
-    --card-foreground: 208 40% 35%;
+    --card-foreground: 0 0% 7%;
     --popover: 0 0% 100%;
-    --popover-foreground: 208 40% 35%;
+    --popover-foreground: 0 0% 7%;
     --primary: 345 50% 62%;
     --primary-foreground: 0 0% 100%;
     --secondary: 12 100% 82%;
-    --secondary-foreground: 208 40% 35%;
+    --secondary-foreground: 0 0% 7%;
     --muted: 20 80% 95%;
-    --muted-foreground: 272 15% 42%;
+    --muted-foreground: 0 0% 18%;
     --accent: 12 100% 82%;
-    --accent-foreground: 208 40% 35%;
-    --destructive: 0 78% 55%;
+    --accent-foreground: 0 0% 7%;
+    --destructive: 0 78% 50%;
     --destructive-foreground: 0 0% 100%;
     --border: 12 100% 82%;
     --input: 12 85% 84%;
@@ -52,6 +52,10 @@
 
 * {
   border-color: hsl(var(--border));
+}
+
+html {
+  font-size: 17px;
 }
 
 body {

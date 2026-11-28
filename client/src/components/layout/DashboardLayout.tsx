@@ -64,17 +64,17 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
       <header className="md:hidden flex items-center justify-between p-4 border-b border-[#FFB7A5] bg-[#FFE4D6]">
         <div className="flex items-center space-x-2">
           <BrandLogo className="h-7 w-7 rounded-lg" />
-          <span className="font-bold tracking-tight text-lg text-[#355C7D]">BookLoop</span>
+          <span className="font-bold tracking-tight text-lg text-[#111111]">BookLoop</span>
           <Badge variant={isLibrarian ? 'default' : 'secondary'} className="text-[10px] ml-1">
             {isLibrarian ? 'Librarian' : 'Student'}
           </Badge>
         </div>
         <div className="flex items-center space-x-2">
           <Button variant="ghost" size="icon" onClick={toggleTheme}>
-            {theme === 'dark' ? <Sun className="h-4 w-4 text-[#6C5B7B]" /> : <Moon className="h-4 w-4 text-[#6C5B7B]" />}
+            {theme === 'dark' ? <Sun className="h-4 w-4 text-[#1F1F1F]" /> : <Moon className="h-4 w-4 text-[#1F1F1F]" />}
           </Button>
           <Button variant="ghost" size="icon" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
-            {mobileMenuOpen ? <X className="h-5 w-5 text-[#355C7D]" /> : <Menu className="h-5 w-5 text-[#355C7D]" />}
+            {mobileMenuOpen ? <X className="h-5 w-5 text-[#111111]" /> : <Menu className="h-5 w-5 text-[#111111]" />}
           </Button>
         </div>
       </header>
@@ -91,8 +91,8 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
             <Link to={isLibrarian ? '/librarian' : '/student'} className="flex items-center space-x-2.5">
               <BrandLogo className="h-9 w-9 rounded-lg shadow-sm" />
               <div>
-                <span className="font-bold text-base tracking-tight block text-[#355C7D]">BookLoop</span>
-                <span className="text-xs text-[#6C5B7B] block -mt-1">College Library</span>
+                <span className="font-bold text-base tracking-tight block text-[#111111]">BookLoop</span>
+                <span className="text-xs text-[#1F1F1F] block -mt-1">College Library</span>
               </div>
             </Link>
             <Badge variant={isLibrarian ? 'default' : 'secondary'} className="text-[11px] font-mono">
@@ -104,16 +104,16 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
           <div className="p-4 mx-3 my-3 rounded-xl bg-white/95 border border-[#FFB7A5] shadow-sm">
             <div className="flex items-center justify-between">
               <div className="min-w-0 pr-2">
-                <p className="text-xs font-semibold truncate text-[#355C7D]">{user?.name || 'User'}</p>
-                <p className="text-[11px] text-[#6C5B7B] truncate">{user?.email}</p>
+                <p className="text-xs font-semibold truncate text-[#111111]">{user?.name || 'User'}</p>
+                <p className="text-[11px] text-[#1F1F1F] truncate">{user?.email}</p>
               </div>
               {!isLibrarian && studentProfile && (
                 <div className="text-right flex-shrink-0" title="Donation-based Impact Score">
-                  <div className="flex items-center text-xs font-bold text-[#355C7D]">
+                  <div className="flex items-center text-xs font-bold text-[#111111]">
                     <Sparkles className="h-3.5 w-3.5 mr-1 text-[#F67280] fill-[#F67280]" />
                     <span>{studentProfile.impactScore} pts</span>
                   </div>
-                  <span className="text-[10px] text-[#6C5B7B]">Impact</span>
+                  <span className="text-[10px] text-[#1F1F1F]">Impact</span>
                 </div>
               )}
             </div>
@@ -133,10 +133,10 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
                     flex items-center space-x-3 px-3 py-2 rounded-lg text-sm font-medium transition-all duration-200
                     ${active 
                       ? 'bg-[#CF6D86] text-white font-semibold shadow-sm' 
-                      : 'text-[#355C7D] [@media(hover:hover)]:hover:bg-[#FFB7A5] [@media(hover:hover)]:hover:text-[#355C7D] active:bg-[#CF6D86] active:text-white'}
+                      : 'text-[#111111] [@media(hover:hover)]:hover:bg-[#FFB7A5] [@media(hover:hover)]:hover:text-[#111111] active:bg-[#CF6D86] active:text-white'}
                   `}
                 >
-                  <Icon className={`h-4 w-4 ${active ? 'text-white' : 'text-[#6C5B7B]'}`} />
+                  <Icon className={`h-4 w-4 ${active ? 'text-white' : 'text-[#1F1F1F]'}`} />
                   <span>{item.label}</span>
                 </Link>
               );
@@ -184,18 +184,18 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
         {/* Desktop Header bar */}
         <div className="hidden md:flex h-14 items-center justify-between px-6 border-b border-[#FFB7A5] bg-[#FFE4D6]/90 backdrop-blur-xs sticky top-0 z-30">
           <div className="flex items-center space-x-3">
-            <span className="text-sm font-semibold text-[#355C7D]">
+            <span className="text-sm font-semibold text-[#111111]">
               {isLibrarian ? 'Library Administration Portal' : 'Student Library Portal'}
             </span>
           </div>
           <div className="flex items-center space-x-3">
             {!isLibrarian && studentProfile && (
-              <div className="flex items-center space-x-2 bg-white px-3 py-1 rounded-full text-xs font-medium border border-[#FFB7A5] text-[#355C7D] shadow-xs">
+              <div className="flex items-center space-x-2 bg-white px-3 py-1 rounded-full text-xs font-medium border border-[#FFB7A5] text-[#111111] shadow-xs">
                 <Sparkles className="h-3.5 w-3.5 text-[#F67280] fill-[#F67280]" />
                 <span>Impact Score: <strong>{studentProfile.impactScore}</strong></span>
               </div>
             )}
-            <Badge variant="outline" className="text-xs font-mono bg-white text-[#6C5B7B] border-[#FFB7A5]">
+            <Badge variant="outline" className="text-xs font-mono bg-white text-[#1F1F1F] border-[#FFB7A5]">
               {user?.role}
             </Badge>
           </div>

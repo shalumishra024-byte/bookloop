@@ -183,12 +183,12 @@ export const LibrarianBorrowings: React.FC = () => {
       {/* Priority Formula Transparency Card */}
       <Card className="border-[#FFB7A5] bg-[#FFE4D6]/40">
         <CardContent className="p-4 flex items-start space-x-3">
-          <Info className="h-4 w-4 text-[#355C7D] mt-0.5 flex-shrink-0" />
+          <Info className="h-4 w-4 text-[#111111] mt-0.5 flex-shrink-0" />
           <div className="space-y-1 text-xs">
-            <p className="font-semibold text-[#355C7D]">
+            <p className="font-semibold text-[#111111]">
               Transparent Queue Priority Formula: <span className="font-mono">Priority Score = (0.70 × Time Score) + (0.30 × Impact Score)</span>
             </p>
-            <p className="text-[#6C5B7B] leading-relaxed">
+            <p className="text-[#1F1F1F] leading-relaxed">
               <strong>Time Score (0–100):</strong> Pending duration normalized up to 7 days (168 hours; capped at 100 after 7 days).{' '}
               <strong>Impact Score (0–100):</strong> Student&apos;s verified donation Impact Score scaled against the library&apos;s highest Impact Score
               {requests[0]?.maxImpactScoreUsed ? ` (${requests[0].maxImpactScoreUsed} pts)` : ''}.{' '}
@@ -267,8 +267,8 @@ export const LibrarianBorrowings: React.FC = () => {
                     <TableCell className="text-xs">
                       {r.status === 'PENDING' ? (
                         <div className="space-y-0.5">
-                          <span className="inline-flex items-center font-medium text-[#355C7D]">
-                            <Clock className="h-3 w-3 mr-1 text-[#6C5B7B]" />
+                          <span className="inline-flex items-center font-medium text-[#111111]">
+                            <Clock className="h-3 w-3 mr-1 text-[#1F1F1F]" />
                             {formatPendingDuration(r.pendingHours)}
                           </span>
                           <span className="text-[10px] text-muted-foreground block">
@@ -375,20 +375,20 @@ export const LibrarianBorrowings: React.FC = () => {
       </Card>
 
       {/* Demo Priority Queue (Illustrative Only — Separate from Production Data) */}
-      <Card className="border-dashed border-2 border-[#6C5B7B]/40 bg-[#FFE4D6]/25">
+      <Card className="border-dashed border-2 border-[#1F1F1F]/40 bg-[#FFE4D6]/25">
         <CardHeader className="py-4 border-b border-[#FFB7A5]/60">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center space-x-2">
-              <CardTitle className="text-base text-[#355C7D]">Demo Priority Queue</CardTitle>
-              <Badge variant="outline" className="text-[10px] font-mono bg-white text-[#6C5B7B] border-[#6C5B7B]/40">
+              <CardTitle className="text-base text-[#111111]">Demo Priority Queue</CardTitle>
+              <Badge variant="outline" className="text-[10px] font-mono bg-white text-[#1F1F1F] border-[#1F1F1F]/40">
                 Demo / Example Only
               </Badge>
             </div>
-            <span className="text-[11px] text-[#6C5B7B]">
+            <span className="text-[11px] text-[#1F1F1F]">
               Sample illustration • Does not affect real requests, scores, or inventory
             </span>
           </div>
-          <p className="text-xs text-[#6C5B7B] pt-1 leading-relaxed">
+          <p className="text-xs text-[#1F1F1F] pt-1 leading-relaxed">
             Borrowing requests are prioritized using 70% waiting time and 30% Impact Score. Requests that have been waiting longer may receive higher priority even if their Impact Score is lower. Priority determines queue order only and does not automatically approve a request.
           </p>
         </CardHeader>
@@ -427,10 +427,10 @@ export const LibrarianBorrowings: React.FC = () => {
                       ({item.normalizedImpactScore.toFixed(1)} / 100)
                     </span>
                   </TableCell>
-                  <TableCell className="text-xs font-medium text-[#355C7D]">
+                  <TableCell className="text-xs font-medium text-[#111111]">
                     {formatPendingDuration(item.pendingHours)}
                   </TableCell>
-                  <TableCell className="text-xs font-mono text-[#6C5B7B]">
+                  <TableCell className="text-xs font-mono text-[#1F1F1F]">
                     {item.timeScore.toFixed(1)} / 100
                   </TableCell>
                   <TableCell>
@@ -484,9 +484,9 @@ export const LibrarianBorrowings: React.FC = () => {
                 : 'bg-[#FFE4D6]/60 border-[#FFB7A5]'
             }`}>
               <div className="flex items-center space-x-2">
-                <BookOpen className="h-4 w-4 text-[#6C5B7B] flex-shrink-0" />
+                <BookOpen className="h-4 w-4 text-[#1F1F1F] flex-shrink-0" />
                 <div>
-                  <p className="text-xs font-bold text-[#355C7D]">
+                  <p className="text-xs font-bold text-[#111111]">
                     {loadingInventory
                       ? 'Checking latest inventory...'
                       : currentAvailable <= 0
@@ -494,7 +494,7 @@ export const LibrarianBorrowings: React.FC = () => {
                       : `Available Copies: ${currentAvailable}`}
                   </p>
                   {currentTotal !== undefined && !loadingInventory && (
-                    <p className="text-[11px] text-[#6C5B7B]">
+                    <p className="text-[11px] text-[#1F1F1F]">
                       Total Copies in Library: {currentTotal}
                     </p>
                   )}

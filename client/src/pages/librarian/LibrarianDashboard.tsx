@@ -65,7 +65,7 @@ export const LibrarianDashboard: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-border">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#6C5B7B]">Librarian Management Portal</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-[#1F1F1F]">Librarian Management Portal</h1>
           <p className="text-sm text-muted-foreground">
             Circulation management, book inventory, donation verification, and queue oversight
           </p>
@@ -120,9 +120,9 @@ export const LibrarianDashboard: React.FC = () => {
         </Card>
 
         <Card className="p-3.5 border-[#FFB7A5] bg-[#FFB7A5]/35">
-          <span className="text-[11px] font-semibold text-[#6C5B7B] block truncate">Borrow Requests</span>
+          <span className="text-[11px] font-semibold text-[#1F1F1F] block truncate">Borrow Requests</span>
           <div className="mt-1 flex items-baseline justify-between">
-            <span className="text-xl font-bold text-[#355C7D]">{stats?.pendingBorrowRequests || 0}</span>
+            <span className="text-xl font-bold text-[#111111]">{stats?.pendingBorrowRequests || 0}</span>
             <Clock className="h-3.5 w-3.5 text-[#F67280]" />
           </div>
         </Card>
@@ -177,7 +177,7 @@ export const LibrarianDashboard: React.FC = () => {
                           : `Available Copies: ${req.bookAvailableCopies}${req.bookTotalCopies !== undefined ? ` / ${req.bookTotalCopies}` : ''}`}
                       </Badge>
                       <span className="text-[10px] text-muted-foreground">
-                        Priority: <strong className="text-[#355C7D]">{req.priorityScore !== undefined ? req.priorityScore.toFixed(1) : '—'}</strong> • Impact: {req.impactScoreAtRequest} pts • Requested: {formatDate(req.requestDate)}
+                        Priority: <strong className="text-[#111111]">{req.priorityScore !== undefined ? req.priorityScore.toFixed(1) : '—'}</strong> • Impact: {req.impactScoreAtRequest} pts • Requested: {formatDate(req.requestDate)}
                       </span>
                     </div>
                   </div>

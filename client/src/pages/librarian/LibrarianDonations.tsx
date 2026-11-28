@@ -119,7 +119,7 @@ export const LibrarianDonations: React.FC = () => {
               className={`text-xs h-8 ${
                 filterStatus === status
                   ? ''
-                  : '!bg-[#FFB7A5]/45 !text-[#355C7D] !border-[#FFB7A5] [@media(hover:hover)]:hover:!bg-[#FFB7A5] [@media(hover:hover)]:hover:!text-[#355C7D]'
+                  : '!bg-[#FFB7A5]/45 !text-[#111111] !border-[#FFB7A5] [@media(hover:hover)]:hover:!bg-[#FFB7A5] [@media(hover:hover)]:hover:!text-[#111111]'
               }`}
               onClick={() => setFilterStatus(status)}
             >
@@ -392,7 +392,7 @@ export const LibrarianDonations: React.FC = () => {
                           className={`h-6 text-[11px] rounded border font-mono transition-colors ${
                             verifiedRating === num
                               ? 'bg-[#CF6D86] text-white border-[#CF6D86] font-bold'
-                              : 'bg-white text-[#355C7D] border-[#FFB7A5] hover:bg-[#FFB7A5]/50'
+                              : 'bg-white text-[#111111] border-[#FFB7A5] hover:bg-[#FFB7A5]/50'
                           }`}
                         >
                           {num}

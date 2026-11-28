@@ -170,6 +170,10 @@ app.post('/api/auth/login', async (req, res) => {
       return res.status(401).json({ error: 'Invalid credentials or account not found' });
     }
 
+    if (!user.isActive) {
+      return res.status(403).json({ error: 'This student account has been removed or deactivated by the librarian.' });
+    }
+
     // Require either a verified Neon Auth session OR a valid bcrypt password match
     if (!verifiedNeonUser) {
       if (!password || !user.passwordHash) {
@@ -243,6 +247,12 @@ app.post('/api/auth/sync', async (req, res) => {
     if (user && user.role === 'LIBRARIAN') {
       return res.status(403).json({
         error: 'Librarians cannot sign in with Google OAuth. Please use email and password under Librarian login.',
+      });
+    }
+
+    if (user && !user.isActive) {
+      return res.status(403).json({
+        error: 'This student account has been removed or deactivated by the librarian.',
       });
     }
 
@@ -1239,12 +1249,15 @@ app.post('/api/donations/:id/approve', authenticateToken, requireRole(['LIBRARIA
       });
     }
 
-    const pointsMap: Record<string, number> = { EXCELLENT: 10, GOOD: 7, ACCEPTABLE: 4 };
-    const rawVerified = verifiedQualityRating !== undefined
-      ? Number(verifiedQualityRating)
-      : (pointsMap[verifiedCondition] || donation.studentQualityRating || 7);
-    const finalRating = Math.min(10, Math.max(1, Math.round(isNaN(rawVerified) ? 7 : rawVerified)));
-    const points = finalRating; // Final impact points derive strictly from Librarian's verified quality rating (1-10)
+    if (verifiedQualityRating === undefined || verifiedQualityRating === null || verifiedQualityRating === '') {
+      return res.status(400).json({ error: 'Final Impact Points (1–10) must be selected by the librarian.' });
+    }
+    const rawVerified = Number(verifiedQualityRating);
+    if (isNaN(rawVerified) || rawVerified < 1 || rawVerified > 10) {
+      return res.status(400).json({ error: 'Final Impact Points must be between 1 and 10.' });
+    }
+    const finalRating = Math.round(rawVerified);
+    const points = finalRating; // Final impact points derive strictly from Librarian's selected rating (1-10)
     const category = targetCategory || donation.category || 'General';
 
     // Atomic transaction with optimistic status guard to prevent duplicate point awards or inventory
@@ -1487,7 +1500,7 @@ app.post('/api/queue/leave', authenticateToken, requireRole(['STUDENT']), async 
 app.get('/api/stats/librarian', authenticateToken, requireRole(['LIBRARIAN']), async (req: AuthenticatedRequest, res) => {
   try {
     const [totalStudents, totalBooksAggr, currentlyBorrowed, pendingBorrowRequests, pendingDonationRequests, totalDonationsApproved] = await Promise.all([
-      prisma.studentProfile.count(),
+      prisma.studentProfile.count({ where: { user: { role: 'STUDENT', isActive: true } } }),
       prisma.book.aggregate({
         _sum: { totalCopies: true, availableCopies: true },
       }),
@@ -1542,6 +1555,7 @@ app.get('/api/stats/student/:studentId', authenticateToken, async (req: Authenti
 app.get('/api/students', authenticateToken, requireRole(['LIBRARIAN']), async (req: AuthenticatedRequest, res) => {
   try {
     const profiles = await prisma.studentProfile.findMany({
+      where: { user: { role: 'STUDENT', isActive: true } },
       include: { user: true },
       orderBy: { impactScore: 'desc' },
     });
@@ -1570,6 +1584,105 @@ app.get('/api/students', authenticateToken, requireRole(['LIBRARIAN']), async (r
     }));
 
     res.json(result);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/students/:id', authenticateToken, requireRole(['LIBRARIAN']), async (req: AuthenticatedRequest, res) => {
+  try {
+    const targetUserId = req.params.id;
+    if (targetUserId === req.user!.id) {
+      return res.status(403).json({ error: 'Forbidden: You cannot remove your own librarian account.' });
+    }
+
+    const targetUser = await prisma.user.findUnique({
+      where: { id: targetUserId },
+      include: { studentProfile: true },
+    });
+
+    if (!targetUser) {
+      return res.status(404).json({ error: 'Student account not found.' });
+    }
+    if (targetUser.role === 'LIBRARIAN') {
+      return res.status(403).json({ error: 'Forbidden: Librarian accounts cannot be removed from the student directory.' });
+    }
+
+    const activeLoansCount = await prisma.borrowTransaction.count({
+      where: { studentId: targetUserId, status: { in: ['ISSUED', 'OVERDUE'] } },
+    });
+    if (activeLoansCount > 0) {
+      return res.status(400).json({
+        error: `Cannot remove ${targetUser.name}: student currently has ${activeLoansCount} issued/overdue book(s). Please process returns first.`,
+      });
+    }
+
+    const [txCount, reqCount, donCount, queueCount, impactTxCount] = await Promise.all([
+      prisma.borrowTransaction.count({ where: { studentId: targetUserId } }),
+      prisma.borrowRequest.count({ where: { studentId: targetUserId } }),
+      prisma.donationRequest.count({ where: { studentId: targetUserId } }),
+      prisma.queueEntry.count({ where: { studentId: targetUserId } }),
+      targetUser.studentProfile
+        ? prisma.impactScoreTransaction.count({ where: { studentProfileId: targetUser.studentProfile.id } })
+        : Promise.resolve(0),
+    ]);
+
+    const hasHistoricalRecords = txCount + reqCount + donCount + queueCount + impactTxCount > 0;
+
+    if (!hasHistoricalRecords) {
+      await prisma.user.delete({ where: { id: targetUserId } });
+      return res.json({
+        success: true,
+        mode: 'deleted',
+        message: `${targetUser.name} has been removed from registered students.`,
+      });
+    }
+
+    // Preserve historical transactions/donations safely via deactivation
+    await prisma.$transaction(async (tx) => {
+      // Restore any reserved copies from ACCEPTED-but-unissued borrow requests
+      const acceptedReqs = await tx.borrowRequest.findMany({
+        where: { studentId: targetUserId, status: 'ACCEPTED' },
+      });
+      for (const reqItem of acceptedReqs) {
+        if (reqItem.bookCopyId) {
+          await tx.bookCopy.update({
+            where: { id: reqItem.bookCopyId },
+            data: { status: 'AVAILABLE' },
+          });
+          await tx.book.update({
+            where: { id: reqItem.bookId },
+            data: { availableCopies: { increment: 1 }, status: 'AVAILABLE' },
+          });
+        }
+      }
+
+      await tx.borrowRequest.updateMany({
+        where: { studentId: targetUserId, status: { in: ['PENDING', 'ACCEPTED'] } },
+        data: { status: 'CANCELLED', librarianNotes: 'Cancelled due to student account removal.' },
+      });
+
+      await tx.queueEntry.updateMany({
+        where: { studentId: targetUserId, status: { in: ['WAITING', 'OFFERED'] } },
+        data: { status: 'CANCELLED' },
+      });
+
+      await tx.donationRequest.updateMany({
+        where: { studentId: targetUserId, status: { in: ['PENDING', 'DIGITALLY_APPROVED'] } },
+        data: { status: 'REJECTED', pointsAwarded: 0, librarianNotes: 'Closed due to student account removal.' },
+      });
+
+      await tx.user.update({
+        where: { id: targetUserId },
+        data: { isActive: false, passwordHash: null },
+      });
+    });
+
+    return res.json({
+      success: true,
+      mode: 'deactivated',
+      message: `${targetUser.name} has been removed from active students (historical library records preserved).`,
+    });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }

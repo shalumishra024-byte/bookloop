@@ -316,6 +316,18 @@ class LibraryService {
     if (!res.ok) return [];
     return res.json();
   }
+
+  async removeStudent(userId: string): Promise<{ ok: boolean; message?: string; error?: string }> {
+    const res = await fetch(`${API_BASE}/students/${userId}`, {
+      method: 'DELETE',
+      headers: this.getHeaders(),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { ok: false, error: data.error || 'Failed to remove student.' };
+    }
+    return { ok: true, message: data.message };
+  }
 }
 
 export const libraryService = new LibraryService();

@@ -18,7 +18,7 @@ export const LibrarianDonations: React.FC = () => {
   // Inspection & Quality Verification modal state
   const [inspectDonation, setInspectDonation] = useState<DonationRequest | null>(null);
   const [verifiedCondition, setVerifiedCondition] = useState<BookCondition>('GOOD');
-  const [verifiedRating, setVerifiedRating] = useState<number>(7);
+  const [verifiedRating, setVerifiedRating] = useState<number | ''>('');
   const [notes, setNotes] = useState('');
   const [processing, setProcessing] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -27,7 +27,7 @@ export const LibrarianDonations: React.FC = () => {
   const openInspection = (don: DonationRequest) => {
     setInspectDonation(don);
     setVerifiedCondition(don.condition);
-    setVerifiedRating(don.verifiedQualityRating ?? don.studentQualityRating ?? 7);
+    setVerifiedRating(don.status === 'DIGITALLY_APPROVED' ? '' : (don.verifiedQualityRating ?? ''));
     setNotes(don.librarianNotes || '');
     setErrorMsg(null);
   };
@@ -73,21 +73,27 @@ export const LibrarianDonations: React.FC = () => {
           'Stage 1 Digital Approval complete! Awaiting physical book submission for Stage 2 review (Impact Score & inventory unchanged).'
         );
       } else if (decision === 'APPROVE') {
+        if (verifiedRating === '' || Number(verifiedRating) < 1 || Number(verifiedRating) > 10) {
+          setErrorMsg('Please select final Impact Points before approving the donation.');
+          setProcessing(false);
+          return;
+        }
+        const selectedPoints = Number(verifiedRating);
         const ok = await libraryService.approveDonationRequest(
           inspectDonation.id,
           verifiedCondition,
-          verifiedRating,
-          notes || `Physically verified at ${verifiedRating}/10 by librarian.`
+          selectedPoints,
+          notes || `Physically verified at ${selectedPoints}/10 by librarian.`
         );
         if (!ok) throw new Error('Failed to physically approve donation request.');
         setMsg(
-          `Stage 2 Physical Approval complete! Verified quality: ${verifiedRating}/10 (+${verifiedRating} Impact Points awarded and book added to catalog).`
+          `Stage 2 Physical Approval complete! Verified quality: ${selectedPoints}/10 (+${selectedPoints} Impact Points awarded and book added to catalog).`
         );
       } else {
         const ok = await libraryService.rejectDonationRequest(
           inspectDonation.id,
           notes || 'Did not meet library physical condition criteria.',
-          inspectDonation.status === 'DIGITALLY_APPROVED' ? verifiedRating : undefined
+          inspectDonation.status === 'DIGITALLY_APPROVED' && verifiedRating !== '' ? Number(verifiedRating) : undefined
         );
         if (!ok) throw new Error('Failed to reject donation request.');
         setMsg('Donation request rejected (0 Impact Points awarded).');
@@ -370,8 +376,12 @@ export const LibrarianDonations: React.FC = () => {
                       {inspectDonation.status === 'REJECTED'
                         ? '0 pts'
                         : inspectDonation.status === 'APPROVED'
-                          ? `${inspectDonation.pointsAwarded ?? verifiedRating} pts`
-                          : `${verifiedRating} pts`}
+                          ? `${inspectDonation.pointsAwarded ?? '-'} pts`
+                          : inspectDonation.status === 'DIGITALLY_APPROVED'
+                            ? verifiedRating === ''
+                              ? 'Select points below'
+                              : `${verifiedRating} pts`
+                            : 'Pending physical review'}
                     </span>
                   </div>
                   <span className="block text-[10px] text-muted-foreground">
@@ -415,34 +425,27 @@ export const LibrarianDonations: React.FC = () => {
                   </div>
 
                   <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <label className="text-xs font-medium">Librarian Final Verified Rating (1–10) *</label>
-                      <span className="text-xs font-bold font-mono">{verifiedRating} / 10</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={1}
-                      max={10}
-                      value={verifiedRating}
-                      onChange={(e) => setVerifiedRating(Number(e.target.value))}
-                      className="w-full accent-foreground cursor-pointer"
-                    />
-                    <div className="grid grid-cols-10 gap-1">
-                      {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => (
-                        <button
-                          key={num}
-                          type="button"
-                          onClick={() => setVerifiedRating(num)}
-                          className={`h-6 text-[11px] rounded border font-mono transition-colors ${
-                            verifiedRating === num
-                              ? 'bg-[#CF6D86] text-white border-[#CF6D86] font-bold'
-                              : 'bg-white text-[#111111] border-[#FFB7A5] hover:bg-[#FFB7A5]/50'
-                          }`}
-                        >
-                          {num}
-                        </button>
-                      ))}
-                    </div>
+                    <label className="text-xs font-medium block">Final Impact Score (Librarian Verified Rating) *</label>
+                    <select
+                      value={verifiedRating === '' ? '' : String(verifiedRating)}
+                      onChange={(e) => {
+                        setErrorMsg(null);
+                        setVerifiedRating(e.target.value === '' ? '' : Number(e.target.value));
+                      }}
+                      className="flex h-9 w-full rounded-md border border-input bg-card text-card-foreground px-3 py-1 text-xs"
+                    >
+                      <option value="">Select final points</option>
+                      <option value="10">10 pts (Excellent)</option>
+                      <option value="9">9 pts</option>
+                      <option value="8">8 pts</option>
+                      <option value="7">7 pts (Good)</option>
+                      <option value="6">6 pts</option>
+                      <option value="5">5 pts</option>
+                      <option value="4">4 pts (Acceptable)</option>
+                      <option value="3">3 pts</option>
+                      <option value="2">2 pts</option>
+                      <option value="1">1 pt</option>
+                    </select>
                   </div>
 
                   <div className="space-y-1">
@@ -514,7 +517,11 @@ export const LibrarianDonations: React.FC = () => {
                 disabled={processing}
               >
                 <Check className="h-3.5 w-3.5 mr-1" />
-                {processing ? 'Processing...' : `Physically Approve & Award ${verifiedRating} pts`}
+                {processing
+                  ? 'Processing...'
+                  : verifiedRating === ''
+                  ? 'Physically Approve'
+                  : `Physically Approve & Award ${verifiedRating} pts`}
               </Button>
             </>
           )}

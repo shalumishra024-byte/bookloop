@@ -45,11 +45,15 @@ export const authenticateToken = async (
     // Always load the authoritative user & role from the database by unique ID
     const dbUser = await prisma.user.findUnique({
       where: { id: decoded.id },
-      select: { id: true, email: true, role: true, name: true },
+      select: { id: true, email: true, role: true, name: true, isActive: true },
     });
 
     if (!dbUser) {
       return res.status(401).json({ error: 'Unauthorized: User account no longer exists' });
+    }
+
+    if (!dbUser.isActive) {
+      return res.status(403).json({ error: 'Account has been removed or deactivated by the librarian.' });
     }
 
     req.user = {

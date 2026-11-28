@@ -10,6 +10,8 @@ interface AuthContextType {
   role: UserRole | null;
   isAuthenticated: boolean;
   loading: boolean;
+  authError: string | null;
+  clearAuthError: () => void;
   login: (email: string, password: string, intendedRole?: UserRole) => Promise<UserRole>;
   loginWithGoogle: () => Promise<void>;
   registerStudent: (data: {
@@ -22,6 +24,14 @@ interface AuthContextType {
     semester: string;
     collegeAffiliation: string;
   }) => Promise<boolean>;
+  completeStudentProfile: (data: {
+    fullName: string;
+    studentId: string;
+    department: string;
+    academicYear: string;
+    semester: string;
+    collegeAffiliation: string;
+  }) => Promise<void>;
   updateStudentProfile: (data: Partial<StudentProfile>) => Promise<void>;
   updateLibrarianProfile: (data: Partial<LibrarianProfile>) => Promise<void>;
   logout: () => Promise<void>;
@@ -34,6 +44,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [studentProfile, setStudentProfile] = useState<StudentProfile | null>(null);
   const [librarianProfile, setLibrarianProfile] = useState<LibrarianProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [authError, setAuthError] = useState<string | null>(null);
+
+  const clearAuthError = () => setAuthError(null);
 
   // Validate session on mount strictly against server-verified database role
   useEffect(() => {
@@ -72,6 +85,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               setUser(data.user);
               setStudentProfile(data.profile || null);
               setLibrarianProfile(data.librarianProfile || null);
+            } else {
+              const errData = await syncRes.json().catch(() => ({}));
+              if (errData?.error) {
+                setAuthError(errData.error);
+              }
+              await authClient.signOut().catch(() => {});
             }
           }
         } catch {
@@ -189,6 +208,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return true;
   };
 
+  const completeStudentProfile = async (data: {
+    fullName: string;
+    studentId: string;
+    department: string;
+    academicYear: string;
+    semester: string;
+    collegeAffiliation: string;
+  }) => {
+    const token = localStorage.getItem('bookloop_token');
+    const res = await fetch(`${API_BASE_URL}/auth/complete-profile`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || 'Failed to complete student profile');
+    }
+    const resData = await res.json();
+    setUser(resData.user);
+    setStudentProfile(resData.profile);
+  };
+
   const updateStudentProfile = async (data: Partial<StudentProfile>) => {
     if (!studentProfile) return;
     const token = localStorage.getItem('bookloop_token');
@@ -248,9 +293,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         role: user?.role || null,
         isAuthenticated: !!user,
         loading,
+        authError,
+        clearAuthError,
         login,
         loginWithGoogle,
         registerStudent,
+        completeStudentProfile,
         updateStudentProfile,
         updateLibrarianProfile,
         logout,

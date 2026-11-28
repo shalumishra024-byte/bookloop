@@ -7,6 +7,7 @@ import { ProtectedRoute } from './routes/ProtectedRoute';
 // Auth Pages
 import { Login } from './pages/auth/Login';
 import { Register } from './pages/auth/Register';
+import { CompleteProfile } from './pages/auth/CompleteProfile';
 
 // Student Pages
 import { StudentDashboard } from './pages/student/StudentDashboard';
@@ -29,7 +30,7 @@ import { LibrarianDonations } from './pages/librarian/LibrarianDonations';
 import { ProfileSettings } from './pages/shared/ProfileSettings';
 
 const RootRedirect: React.FC = () => {
-  const { isAuthenticated, role, loading } = useAuth();
+  const { user, studentProfile, isAuthenticated, role, loading } = useAuth();
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -41,6 +42,9 @@ const RootRedirect: React.FC = () => {
     );
   }
   if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (role === 'STUDENT' && (!user?.isProfileComplete || !studentProfile)) {
+    return <Navigate to="/complete-profile" replace />;
+  }
   return <Navigate to={role === 'LIBRARIAN' ? '/librarian' : '/student'} replace />;
 };
 
@@ -53,6 +57,7 @@ export const App: React.FC = () => {
             {/* Public Auth Routes */}
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
+            <Route path="/complete-profile" element={<CompleteProfile />} />
             <Route path="/" element={<RootRedirect />} />
 
             {/* Protected Student Routes */}

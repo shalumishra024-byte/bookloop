@@ -46,6 +46,8 @@ app.get('/api/health', async (req, res) => {
 });
 
 const NEON_AUTH_BASE_URL = process.env.NEON_AUTH_BASE_URL || 'https://ep-morning-sea-bdolwkuy.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth';
+const PREDEFINED_LIBRARIAN_EMAIL = (process.env.LIBRARIAN_EMAIL || 'shalumishra024@gmail.com').toLowerCase().trim();
+const PREDEFINED_LIBRARIAN_PASSWORD = process.env.LIBRARIAN_PASSWORD || 'Shalu@2006';
 
 /**
  * Verifies a Neon Managed Better Auth session token directly with Neon Auth.
@@ -83,6 +85,70 @@ app.post('/api/auth/login', async (req, res) => {
     const lookupEmail = (verifiedNeonUser?.email || email || '').toLowerCase().trim();
     if (!lookupEmail) {
       return res.status(400).json({ error: 'Email is required' });
+    }
+
+    // Predefined server-side Librarian authentication (email + password only; never via Google OAuth)
+    if (lookupEmail === PREDEFINED_LIBRARIAN_EMAIL) {
+      if (intendedRole && String(intendedRole).toUpperCase() !== 'LIBRARIAN') {
+        return res.status(403).json({
+          error: 'Role mismatch: Please select Librarian to sign in with an authority account.',
+        });
+      }
+      if (!password || password !== PREDEFINED_LIBRARIAN_PASSWORD) {
+        return res.status(401).json({ error: 'Invalid librarian email or password' });
+      }
+
+      const libHash = await bcrypt.hash(PREDEFINED_LIBRARIAN_PASSWORD, 10);
+      let libUser = await prisma.user.findUnique({
+        where: { email: PREDEFINED_LIBRARIAN_EMAIL },
+        include: { studentProfile: true, librarianProfile: true },
+      });
+
+      if (!libUser) {
+        libUser = await prisma.user.create({
+          data: {
+            email: PREDEFINED_LIBRARIAN_EMAIL,
+            name: 'Head Librarian',
+            passwordHash: libHash,
+            role: 'LIBRARIAN',
+            isProfileComplete: true,
+            librarianProfile: {
+              create: {
+                librarianId: 'LIB-SHALU-01',
+                designation: 'University Librarian',
+                libraryName: 'Central Academic Library',
+                department: 'Library & Information Services',
+              },
+            },
+          },
+          include: { studentProfile: true, librarianProfile: true },
+        });
+      } else if (libUser.role !== 'LIBRARIAN' || !libUser.librarianProfile) {
+        libUser = await prisma.user.update({
+          where: { id: libUser.id },
+          data: { role: 'LIBRARIAN', passwordHash: libHash, isProfileComplete: true },
+          include: { studentProfile: true, librarianProfile: true },
+        });
+      }
+
+      const token = jwt.sign(
+        { id: libUser.id, email: libUser.email, role: libUser.role, name: libUser.name },
+        JWT_SECRET,
+        { expiresIn: '7d' }
+      );
+
+      return res.json({
+        token,
+        user: {
+          id: libUser.id,
+          name: libUser.name,
+          email: libUser.email,
+          role: libUser.role,
+          isProfileComplete: libUser.isProfileComplete,
+        },
+        profile: null,
+        librarianProfile: libUser.librarianProfile,
+      });
     }
 
     // Look up user by verified Neon user ID first, then by email
@@ -174,8 +240,14 @@ app.post('/api/auth/sync', async (req, res) => {
       include: { studentProfile: true, librarianProfile: true },
     });
 
+    if (user && user.role === 'LIBRARIAN') {
+      return res.status(403).json({
+        error: 'Librarians cannot sign in with Google OAuth. Please use email and password under Librarian login.',
+      });
+    }
+
     if (!user) {
-      // New accounts via public OAuth/sync ALWAYS receive STUDENT role
+      // New accounts via public OAuth/sync ALWAYS receive STUDENT role with incomplete profile
       user = await prisma.user.create({
         data: {
           id: verifiedNeonUser.id,
@@ -316,6 +388,76 @@ app.post('/api/auth/register', async (req, res) => {
       },
       profile: user.studentProfile,
       librarianProfile: null,
+    });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/auth/complete-profile', authenticateToken, requireRole(['STUDENT']), async (req: AuthenticatedRequest, res) => {
+  try {
+    const { fullName, studentId, department, academicYear, semester, collegeAffiliation } = req.body;
+    const trimmedName = String(fullName || '').trim();
+    const trimmedStudentId = String(studentId || '').trim();
+    const trimmedDepartment = String(department || '').trim();
+    const trimmedYear = String(academicYear || '').trim();
+    const trimmedSemester = String(semester || '').trim();
+    const trimmedCollege = String(collegeAffiliation || '').trim();
+
+    if (!trimmedName || !trimmedStudentId || !trimmedDepartment || !trimmedYear || !trimmedSemester || !trimmedCollege) {
+      return res.status(400).json({ error: 'Please complete all required student profile fields.' });
+    }
+
+    const existingRoll = await prisma.studentProfile.findUnique({
+      where: { studentId: trimmedStudentId },
+    });
+    if (existingRoll && existingRoll.userId !== req.user!.id) {
+      return res.status(400).json({ error: 'This Student ID / Roll Number is already registered to another account.' });
+    }
+
+    const result = await prisma.$transaction(async (tx) => {
+      const updatedUser = await tx.user.update({
+        where: { id: req.user!.id },
+        data: {
+          name: trimmedName,
+          isProfileComplete: true,
+        },
+      });
+
+      const profile = await tx.studentProfile.upsert({
+        where: { userId: req.user!.id },
+        update: {
+          studentId: trimmedStudentId,
+          department: trimmedDepartment,
+          academicYear: trimmedYear,
+          semester: trimmedSemester,
+          collegeAffiliation: trimmedCollege,
+        },
+        create: {
+          userId: req.user!.id,
+          studentId: trimmedStudentId,
+          department: trimmedDepartment,
+          academicYear: trimmedYear,
+          semester: trimmedSemester,
+          collegeAffiliation: trimmedCollege,
+          impactScore: 0,
+          totalDonations: 0,
+          activeBorrowingsCount: 0,
+        },
+      });
+
+      return { updatedUser, profile };
+    });
+
+    res.json({
+      user: {
+        id: result.updatedUser.id,
+        name: result.updatedUser.name,
+        email: result.updatedUser.email,
+        role: result.updatedUser.role,
+        isProfileComplete: result.updatedUser.isProfileComplete,
+      },
+      profile: result.profile,
     });
   } catch (err: any) {
     res.status(500).json({ error: err.message });

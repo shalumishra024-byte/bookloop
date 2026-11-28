@@ -12,7 +12,7 @@ interface ProtectedRouteProps {
 }
 
 export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRoles }) => {
-  const { user, role, isAuthenticated, loading } = useAuth();
+  const { user, studentProfile, role, isAuthenticated, loading } = useAuth();
   const navigate = useNavigate();
 
   if (loading) {
@@ -28,6 +28,10 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRoles }) 
 
   if (!isAuthenticated || !user) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (role === 'STUDENT' && (!user.isProfileComplete || !studentProfile)) {
+    return <Navigate to="/complete-profile" replace />;
   }
 
   if (allowedRoles && (!role || !allowedRoles.includes(role))) {
